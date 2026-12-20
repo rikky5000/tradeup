@@ -19,11 +19,14 @@ import { RARITIES, INPUT_COUNT, wearOf, normalizeFloat } from "./tradeup.js";
  * @param {number} [o.minChance=0]            minsta chans till vinst (0–1)
  * @param {string[]} [o.targetCollections]    begränsa target-skins till dessa
  * @param {number} [o.limit=25]
+ * @param {boolean} [o.bestFillerOnly=false] visa varje target (skin + float) en gång,
+ *   med den filler-kombination som ger högst ROI
  * @returns {{results: Array, tested: number}}
  */
 export function findTradeUps({
   skins, rarity, stattrak = false, floats, buyPrice, sellValue,
   maxInputPrice = Infinity, maxCost = Infinity, minChance = 0, targetCollections = null, limit = 25,
+  bestFillerOnly = false,
 }) {
   if (rarity < 0 || rarity >= RARITIES.length - 1) return { results: [], tested: 0 };
 
@@ -107,7 +110,12 @@ export function findTradeUps({
   const unique = [];
   for (const r of results) {
     const skinsKey = [...new Set(r.inputs.map((i) => i.skin.name))].sort().join("+");
-    const key = `${skinsKey}|${r.cost.toFixed(4)}|${r.ev.toFixed(4)}`;
+    // inputs[0] är alltid target-skinnet; listan är redan sorterad på ROI, så
+    // första träffen per target är den med bäst filler.
+    const target = r.inputs[0];
+    const key = bestFillerOnly
+      ? `${target.skin.name}@${target.float}`
+      : `${skinsKey}|${r.cost.toFixed(4)}|${r.ev.toFixed(4)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     unique.push(r);

@@ -78,3 +78,15 @@ test("float utanför skinnets intervall används inte", () => {
   assert.ok(results.every((r) => r.inputs.every((x) => x.skin.name === "A in 2")));
   assert.equal(wearOf(0.9), "Battle-Scarred");
 });
+
+test("bara bästa filler per target: varje target en gång, bästa ROI", () => {
+  const all = findTradeUps({ ...base, limit: 1000 }).results;
+  const best = findTradeUps({ ...base, limit: 1000, bestFillerOnly: true }).results;
+  const key = (r) => `${r.inputs[0].skin.name}@${r.inputs[0].float}`;
+  assert.equal(new Set(best.map(key)).size, best.length); // inga dubbletter
+  assert.ok(best.length < all.length);
+  for (const b of best) {
+    const top = Math.max(...all.filter((r) => key(r) === key(b)).map((r) => r.roi));
+    assert.ok(Math.abs(b.roi - top) < 1e-12);
+  }
+});

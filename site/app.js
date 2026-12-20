@@ -710,6 +710,7 @@ function runFinder() {
     maxCost: num("fMaxCost", Infinity),
     minChance: num("fMinChance", 0) / 100,
     targetCollections: col ? [col] : null,
+    bestFillerOnly: $("fBestFiller").checked,
     limit: 25,
   });
   const ms = Math.round(performance.now() - started);
