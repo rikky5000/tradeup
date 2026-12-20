@@ -172,8 +172,13 @@
         <input type="checkbox" id="fSt"> StatTrak™</label>
       <label>Rarity (inputs) <select id="fRarity"></select></label>
       <label>Target-collection <select id="fTarget"></select></label>
-      <label>Float target <input id="fFloatT" class="num" type="number" step="0.01" min="0" max="1" value="0.16"></label>
-      <label>Float filler <input id="fFloatF" class="num" type="number" step="0.01" min="0" max="1" value="0.20"></label>
+      <label title="Omvandlad = (float − min) / (max − min) för varje skin, så samma värde är lika svårt att hitta oavsett skinnets intervall">
+        Float som <select id="fFloatMode">
+          <option value="adjusted" selected>omvandlad</option>
+          <option value="absolute">absolut</option>
+        </select></label>
+      <label>Float target <input id="fFloatT" class="num" type="number" step="0.01" min="0" max="1" value="0.15"></label>
+      <label>Float filler <input id="fFloatF" class="num" type="number" step="0.01" min="0" max="1" value="0.30"></label>
       <label>Max pris/input $ <input id="fMaxIn" class="num" type="number" step="0.01" min="0" placeholder="–"></label>
       <label>Max total $ <input id="fMaxCost" class="num" type="number" step="0.5" min="0" placeholder="–"></label>
       <label>Min vinstchans % <input id="fMinChance" class="num" type="number" step="5" min="0" max="100" value="20"></label>

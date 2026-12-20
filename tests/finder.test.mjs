@@ -90,3 +90,25 @@ test("bara bästa filler per target: varje target en gång, bästa ROI", () => {
     assert.ok(Math.abs(b.roi - top) < 1e-12);
   }
 });
+
+test("omvandlad float: faktisk float = min + omv × (max − min) per skin", () => {
+  // Som MAC-10 | Sakkaku: intervall 0.21–0.79.
+  const sak = S("Sak in", "A", 2, 0.21, 0.79);
+  const skins = [...SKINS, sak];
+  const opts = {
+    ...base, skins, floatMode: "adjusted", floats: { target: 0.15, filler: 0.3 },
+    buyPrice: (s) => (s === sak ? 0.5 : BUY[s.name] ?? null), limit: 1000,
+  };
+  const { results } = findTradeUps(opts);
+  const sakIn = results.flatMap((r) => r.inputs).find((i) => i.skin === sak && Math.abs(i.adjusted - 0.15) < 1e-3);
+  assert.ok(sakIn, "Sakkaku som target med omv. 0.15");
+  assert.equal(sakIn.float, 0.297); // 0.21 + 0.15 × 0.58
+  // Absolut 0.22 skulle betyda omv. ~0.017 – i omvandlat läge blir det aldrig så.
+  assert.ok(results.every((r) => r.inputs.every((i) => i.skin !== sak || i.adjusted > 0.1)));
+  // Kalkylatorn ger samma EV för den faktiska floaten.
+  for (const r of results.slice(0, 5)) {
+    const inputs = r.inputs.flatMap((x) => Array.from({ length: x.count }, () => ({ skin: x.skin, float: x.float })));
+    const res = computeTradeUp(inputs, skins);
+    assert.ok(Math.abs(res.avgNorm - r.avgNorm) < 1e-12);
+  }
+});

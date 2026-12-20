@@ -12,6 +12,8 @@ import { RARITIES, INPUT_COUNT, wearOf, normalizeFloat } from "./tradeup.js";
  * @param {number} o.rarity         inputs rarity (0–4)
  * @param {boolean} o.stattrak
  * @param {{target:number, filler:number}} o.floats  antagna inputfloats
+ * @param {"absolute"|"adjusted"} [o.floatMode="absolute"] om floats är absoluta eller
+ *   omvandlade, (float − min) / (max − min) för varje skin
  * @param {(skin, wear) => number|null} o.buyPrice   inköpspris för en input
  * @param {(skin, wear) => number|null} o.sellValue  inbytesvärde för en outcome
  * @param {number} [o.maxInputPrice=Infinity]
@@ -26,7 +28,7 @@ import { RARITIES, INPUT_COUNT, wearOf, normalizeFloat } from "./tradeup.js";
 export function findTradeUps({
   skins, rarity, stattrak = false, floats, buyPrice, sellValue,
   maxInputPrice = Infinity, maxCost = Infinity, minChance = 0, targetCollections = null, limit = 25,
-  bestFillerOnly = false,
+  bestFillerOnly = false, floatMode = "absolute",
 }) {
   if (rarity < 0 || rarity >= RARITIES.length - 1) return { results: [], tested: 0 };
 
@@ -39,11 +41,21 @@ export function findTradeUps({
   }
 
   // Kandidater: skin + antagen float + pris. Bara skins vars collection har en nästa rarity.
+  // Faktisk float för ett skin. "adjusted": f är omvandlad float, dvs. andel av
+  // skinnets intervall – samma svårighet att hitta oavsett skin. Avrundas till
+  // 4 decimaler så att kalkylatorn räknar exakt likadant när förslaget öppnas.
+  const actualFloat = (s, f) => (floatMode === "adjusted"
+    ? Math.round((s.min + f * (s.max - s.min)) * 1e4) / 1e4
+    : f);
   const candidates = (f, onlyCols) => skins
     .filter((s) => s.rarity === rarity && next.has(s.collection) && (!stattrak || s.stattrak))
     .filter((s) => !onlyCols || onlyCols.includes(s.collection))
-    .filter((s) => f >= s.min && f <= s.max)
-    .map((s) => ({ skin: s, float: f, norm: normalizeFloat(s, f), price: buyPrice(s, wearOf(f)) }))
+    .map((s) => ({ s, af: actualFloat(s, f) }))
+    .filter(({ s, af }) => af >= s.min && af <= s.max)
+    .map(({ s, af }) => ({
+      skin: s, float: af, adjusted: normalizeFloat(s, af), norm: normalizeFloat(s, af),
+      price: buyPrice(s, wearOf(af)),
+    }))
     .filter((c) => c.price > 0 && c.price <= maxInputPrice);
   const targets = candidates(floats.target, targetCollections && targetCollections.length ? targetCollections : null);
   const fillers = candidates(floats.filler, null);

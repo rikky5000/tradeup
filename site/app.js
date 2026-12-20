@@ -703,7 +703,8 @@ function runFinder() {
     skins,
     rarity: Number($("fRarity").value),
     stattrak: st,
-    floats: { target: num("fFloatT", 0.16), filler: num("fFloatF", 0.2) },
+    floats: { target: num("fFloatT", 0.15), filler: num("fFloatF", 0.3) },
+    floatMode: $("fFloatMode").value,
     buyPrice: (s, wear) => buyFor(s, wear, st, buy, souv)?.price ?? null,
     sellValue: (o, wear) => pickSell(sitePrices(marketName(o, wear, st)), div, sell)?.value ?? null,
     maxInputPrice: num("fMaxIn", Infinity),
@@ -740,7 +741,8 @@ function renderFinder(results, tested, ms, st) {
     for (const i of r.inputs) {
       const d = document.createElement("div");
       d.style.color = RARITY_COLORS[i.skin.rarity];
-      d.textContent = `${i.count}× ${st ? "StatTrak™ " : ""}${i.skin.name} @ ${i.float}`;
+      d.textContent = `${i.count}× ${st ? "StatTrak™ " : ""}${i.skin.name} @ ${i.float}`
+        + ` (omv. ${i.adjusted.toFixed(2)})`;
       const sub = document.createElement("span");
       sub.className = "small";
       sub.textContent = ` · ${shortCollection(i.skin.collection)} · ${usd(i.price)}`;
