@@ -713,15 +713,16 @@ function runFinder() {
     limit: 25,
   });
   const ms = Math.round(performance.now() - started);
-  renderFinder(results, tested, ms);
+  renderFinder(results, tested, ms, st);
 }
 
-function renderFinder(results, tested, ms) {
+function renderFinder(results, tested, ms, st) {
   const body = $("finderBody");
   body.replaceChildren();
   const info = document.createElement("p");
   info.className = "small";
-  info.textContent = `Provade ${tested.toLocaleString("sv-SE")} kombinationer på ${ms} ms. `
+  info.textContent = `${st ? "StatTrak™-läge" : "Normalläge (ej StatTrak)"} · `
+    + `Provade ${tested.toLocaleString("sv-SE")} kombinationer på ${ms} ms. `
     + (results.length ? `Visar de ${results.length} bästa efter ROI.` : "Inga trade-ups klarade ramarna – lätta på dem.");
   body.append(info);
   if (!results.length) return;
@@ -738,7 +739,7 @@ function renderFinder(results, tested, ms) {
     for (const i of r.inputs) {
       const d = document.createElement("div");
       d.style.color = RARITY_COLORS[i.skin.rarity];
-      d.textContent = `${i.count}× ${i.skin.name} @ ${i.float}`;
+      d.textContent = `${i.count}× ${st ? "StatTrak™ " : ""}${i.skin.name} @ ${i.float}`;
       const sub = document.createElement("span");
       sub.className = "small";
       sub.textContent = ` · ${shortCollection(i.skin.collection)} · ${usd(i.price)}`;
@@ -772,6 +773,16 @@ function renderFinder(results, tested, ms) {
   body.append(wrap);
 }
 
+// Target-collection: i StatTrak-läge bara collections som finns i StatTrak.
+function fillFinderTargets() {
+  const st = stattrak();
+  const keep = $("fTarget").value;
+  const cols = [...new Set(skins.filter((s) => !st || s.stattrak).map((s) => s.collection))].sort();
+  $("fTarget").replaceChildren(new Option(st ? "Alla StatTrak-collections" : "Alla collections", ""),
+    ...cols.map((c) => new Option(shortCollection(c), c)));
+  $("fTarget").value = cols.includes(keep) ? keep : "";
+}
+
 function setupFinder() {
   $("fRarity").replaceChildren(...RARITIES.slice(0, -1).map((r, i) => {
     const o = new Option(r, String(i));
@@ -779,9 +790,7 @@ function setupFinder() {
     return o;
   }));
   $("fRarity").value = "2";
-  const cols = [...new Set(skins.map((s) => s.collection))].sort();
-  $("fTarget").replaceChildren(new Option("Alla collections", ""),
-    ...cols.map((c) => new Option(shortCollection(c), c)));
+  fillFinderTargets();
   $("fRun").addEventListener("click", () => {
     $("fRun").disabled = true;
     $("finderBody").innerHTML = '<p class="small">Söker…</p>';
@@ -941,6 +950,7 @@ async function init() {
 
   $("st").addEventListener("change", () => {
     $("fSt").checked = $("st").checked; // StatTrak-rutan i "Hitta trade-ups" följer med
+    fillFinderTargets();
     updateDatalist();
     refreshAll();
   });
