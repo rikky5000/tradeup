@@ -9,6 +9,7 @@ import {
   buildSteamBookmarklet, sanitizeInventory, isSteamOrigin, summarizeInventory, STEAM_BOOKMARKLET_VERSION,
 } from "./inventory.js";
 import { decryptBlob, measureFactor } from "./crypto.js";
+import { findTradeUps } from "./finder.js";
 
 const PS_KEY = "tu-pirateswap";
 const INV_KEY = "tu-inventory";
@@ -76,7 +77,10 @@ function autoBuyFor(row, st, buy, allowSouvenir) {
   const skin = byName.get(row.name);
   const f = Number(row.float);
   if (!skin || row.float === "" || Number.isNaN(f)) return null;
-  const wear = wearOf(f);
+  return buyFor(skin, wearOf(f), st, buy, allowSouvenir);
+}
+
+function buyFor(skin, wear, st, buy, allowSouvenir) {
   const normal = sitePrices(marketName(skin, wear, st));
   if (st || !allowSouvenir) return pickBuy(normal, buy);
   const v = cheapestVariant(normal, sitePrices(souvenirName(skin, wear)));
@@ -682,6 +686,112 @@ function setupPirateswap() {
   $("psClear").addEventListener("click", () => savePirateswap({ updated: null, prices: {} }));
 }
 
+// ---- Hitta trade-ups (sökmotorn i finder.js) ----
+function runFinder() {
+  const num = (id, fallback) => {
+    const v = Number($(id).value);
+    return $(id).value === "" || Number.isNaN(v) ? fallback : v;
+  };
+  const st = stattrak();
+  const buy = $("buy").value;
+  const sell = $("sell").value;
+  const souv = allowSouvenir();
+  const div = divisors();
+  const col = $("fTarget").value;
+  const started = performance.now();
+  const { results, tested } = findTradeUps({
+    skins,
+    rarity: Number($("fRarity").value),
+    stattrak: st,
+    floats: { target: num("fFloatT", 0.16), filler: num("fFloatF", 0.2) },
+    buyPrice: (s, wear) => buyFor(s, wear, st, buy, souv)?.price ?? null,
+    sellValue: (o, wear) => pickSell(sitePrices(marketName(o, wear, st)), div, sell)?.value ?? null,
+    maxInputPrice: num("fMaxIn", Infinity),
+    maxCost: num("fMaxCost", Infinity),
+    minChance: num("fMinChance", 0) / 100,
+    targetCollections: col ? [col] : null,
+    limit: 25,
+  });
+  const ms = Math.round(performance.now() - started);
+  renderFinder(results, tested, ms);
+}
+
+function renderFinder(results, tested, ms) {
+  const body = $("finderBody");
+  body.replaceChildren();
+  const info = document.createElement("p");
+  info.className = "small";
+  info.textContent = `Provade ${tested.toLocaleString("sv-SE")} kombinationer på ${ms} ms. `
+    + (results.length ? `Visar de ${results.length} bästa efter ROI.` : "Inga trade-ups klarade ramarna – lätta på dem.");
+  body.append(info);
+  if (!results.length) return;
+  const wrap = document.createElement("div");
+  wrap.className = "tablewrap";
+  const t = document.createElement("table");
+  t.innerHTML = "<thead><tr><th>Inputs</th><th>Kostnad</th><th>EV</th><th>ROI</th>"
+    + "<th>Chans till vinst</th><th>Sämsta / bästa</th><th></th></tr></thead>";
+  const tb = document.createElement("tbody");
+  for (const r of results) {
+    const tr = document.createElement("tr");
+    const first = document.createElement("td");
+    first.className = "saved-name";
+    for (const i of r.inputs) {
+      const d = document.createElement("div");
+      d.style.color = RARITY_COLORS[i.skin.rarity];
+      d.textContent = `${i.count}× ${i.skin.name} @ ${i.float}`;
+      const sub = document.createElement("span");
+      sub.className = "small";
+      sub.textContent = ` · ${shortCollection(i.skin.collection)} · ${usd(i.price)}`;
+      d.append(sub);
+      first.append(d);
+    }
+    tr.append(first);
+    cell(tr, usd(r.cost));
+    cell(tr, usd(r.ev));
+    cell(tr, `${r.roi >= 0 ? "+" : "−"}${pct(Math.abs(r.roi))}`, r.roi >= 0 ? "good" : "bad");
+    cell(tr, pct(r.chance));
+    cell(tr, `${usd(r.worst)} / ${usd(r.best)}`);
+    const act = document.createElement("td");
+    const open = document.createElement("button");
+    open.textContent = "Öppna";
+    open.title = "Lägg in den här trade-upen i kalkylatorn";
+    open.addEventListener("click", () => {
+      rows = r.inputs.flatMap((i) => Array.from({ length: i.count },
+        () => ({ name: i.skin.name, float: String(i.float), price: null })));
+      buildInputs();
+      updateDatalist();
+      refreshAll();
+      $("inputsPanel").scrollIntoView({ behavior: "smooth" });
+    });
+    act.append(open);
+    tr.append(act);
+    tb.append(tr);
+  }
+  t.append(tb);
+  wrap.append(t);
+  body.append(wrap);
+}
+
+function setupFinder() {
+  $("fRarity").replaceChildren(...RARITIES.slice(0, -1).map((r, i) => {
+    const o = new Option(r, String(i));
+    o.style.color = RARITY_COLORS[i];
+    return o;
+  }));
+  $("fRarity").value = "2";
+  const cols = [...new Set(skins.map((s) => s.collection))].sort();
+  $("fTarget").replaceChildren(new Option("Alla collections", ""),
+    ...cols.map((c) => new Option(shortCollection(c), c)));
+  $("fRun").addEventListener("click", () => {
+    $("fRun").disabled = true;
+    $("finderBody").innerHTML = '<p class="small">Söker…</p>';
+    // Låt sidan rita "Söker…" innan räknandet börjar.
+    setTimeout(() => {
+      try { runFinder(); } finally { $("fRun").disabled = false; }
+    }, 20);
+  });
+}
+
 // ---- Mitt inventory (från Steam-bokmärket, sparas i webbläsaren) ----
 function loadInventory() {
   try {
@@ -838,6 +948,7 @@ async function init() {
   $("sell").addEventListener("change", recalc);
   setupPirateswap();
   setupCs2cap();
+  setupFinder();
   $("copy1").addEventListener("click", () => {
     rows = rows.map(() => ({ ...rows[0] }));
     buildInputs();

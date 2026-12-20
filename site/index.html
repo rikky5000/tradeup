@@ -40,6 +40,8 @@
   textarea { width: 100%; font: 12px monospace; color: var(--text); background: var(--panel2);
     border: 1px solid var(--line); border-radius: 6px; padding: 6px; margin-top: 6px; }
   h3 { font-size: 14px; margin: 16px 0 8px; }
+  .finder-form { margin-bottom: 10px; }
+  .finder-form select { max-width: 200px; }
   .cs-box { background: var(--panel2); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
   .cs-box[hidden] { display: none; }
   .chip { display: inline-block; border: 1px solid; border-radius: 10px; padding: 0 7px; margin-left: 6px;
@@ -162,6 +164,23 @@
   </section>
 
   <section class="panel">
+    <h2>Hitta trade-ups</h2>
+    <p class="small">Provar alla kombinationer av en target-skin och en filler-skin (1–10 av varje) med dagens priser
+      och inställningarna ovan (köp/inbyte, StatTrak, souvenir). Sorteras på avkastning (ROI).</p>
+    <div class="row finder-form">
+      <label>Rarity (inputs) <select id="fRarity"></select></label>
+      <label>Target-collection <select id="fTarget"></select></label>
+      <label>Float target <input id="fFloatT" class="num" type="number" step="0.01" min="0" max="1" value="0.16"></label>
+      <label>Float filler <input id="fFloatF" class="num" type="number" step="0.01" min="0" max="1" value="0.20"></label>
+      <label>Max pris/input $ <input id="fMaxIn" class="num" type="number" step="0.01" min="0" placeholder="–"></label>
+      <label>Max total $ <input id="fMaxCost" class="num" type="number" step="0.5" min="0" placeholder="–"></label>
+      <label>Min vinstchans % <input id="fMinChance" class="num" type="number" step="5" min="0" max="100" value="20"></label>
+      <button id="fRun">🔎 Sök</button>
+    </div>
+    <div id="finderBody"></div>
+  </section>
+
+  <section class="panel" id="inputsPanel">
     <h2>Inputs</h2>
     <div class="row filters">
       <label>Visa i skinlistan:</label>
