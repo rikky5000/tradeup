@@ -939,7 +939,16 @@ async function init() {
   updateDatalist();
   recalc();
 
-  $("st").addEventListener("change", () => { updateDatalist(); refreshAll(); });
+  $("st").addEventListener("change", () => {
+    $("fSt").checked = $("st").checked; // StatTrak-rutan i "Hitta trade-ups" följer med
+    updateDatalist();
+    refreshAll();
+  });
+  $("fSt").checked = $("st").checked;
+  $("fSt").addEventListener("change", () => {
+    $("st").checked = $("fSt").checked;
+    $("st").dispatchEvent(new Event("change"));
+  });
   $("souv").addEventListener("change", refreshAll);
   setupInventory();
   $("div").addEventListener("input", recalc);
