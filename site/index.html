@@ -40,6 +40,8 @@
   textarea { width: 100%; font: 12px monospace; color: var(--text); background: var(--panel2);
     border: 1px solid var(--line); border-radius: 6px; padding: 6px; margin-top: 6px; }
   h3 { font-size: 14px; margin: 16px 0 8px; }
+  .cs-box { background: var(--panel2); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+  .cs-box[hidden] { display: none; }
   .chip { display: inline-block; border: 1px solid; border-radius: 10px; padding: 0 7px; margin-left: 6px;
     font-size: 12px; font-variant-numeric: tabular-nums; }
   details.inv-col { border-bottom: 1px solid var(--line); padding: 6px 0; }
@@ -123,6 +125,22 @@
 
   <section class="panel">
     <h2>Pirateswap-priser</h2>
+    <div id="csBox" class="cs-box" hidden>
+      <p id="csStatus" class="small"></p>
+      <div class="row" id="csPassRow">
+        <input id="csPass" type="password" placeholder="Lösenord" autocomplete="current-password">
+        <button id="csUnlock">Lås upp</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label>Kontantpris → bytesvärde ×
+          <input id="psfactor" class="num" type="number" step="0.01" min="1" value="1.36"></label>
+        <span id="csMeasured" class="small"></span>
+        <button id="csUseMeasured" hidden>Använd uppmätt</button>
+        <button id="csLock" hidden>Glöm lösenordet</button>
+      </div>
+      <p class="small">Automatiska priser från CS2Cap (uppdateras ungefär var 3:e dag). Priser du fångar med
+        bokmärket nedan är riktiga bytesvärden och används i stället om de är nyare.</p>
+    </div>
     <p id="psStatus" class="small"></p>
     <p class="small">Senaste bokmärke: <b id="psVersion"></b>. Rutan på Pirateswap visar sin version i rubriken –
       står det ett lägre nummer där, ta bort bokmärket och dra in knappen igen.</p>

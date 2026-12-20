@@ -8,6 +8,7 @@ import {
 import {
   buildSteamBookmarklet, sanitizeInventory, isSteamOrigin, summarizeInventory, STEAM_BOOKMARKLET_VERSION,
 } from "./inventory.js";
+import { decryptBlob, measureFactor } from "./crypto.js";
 
 const PS_KEY = "tu-pirateswap";
 const INV_KEY = "tu-inventory";
@@ -26,6 +27,11 @@ let byName = new Map();
 let prices = {};
 // Pirateswap-priser från bokmärket: {updated, prices}. Sparas i webbläsaren.
 let ps = loadPirateswap();
+// Pirateswap-kontantpriser från CS2Cap, dekrypterade med användarens lösenord:
+// {updated, prices}. null tills lösenordet är angivet.
+let cs2cap = null;
+const CS_PASS_KEY = "tu-cs2cap-pass";
+const CS_FACTOR_KEY = "tu-psfactor";
 // rows[i] = {name, float, price (manuellt pris eller null)}
 let rows = Array.from({ length: INPUT_COUNT }, () => ({ name: "", float: "", price: null }));
 
@@ -37,12 +43,22 @@ function loadPirateswap() {
   }
 }
 
+// Pirateswap-pris: priser som bokmärket fångat är riktiga bytesvärden och vinner
+// om de är nyare än CS2Cap-filen. Annars CS2Caps kontantpris × faktorn.
+function pirateswapPrice(name) {
+  const captured = ps.prices[name];
+  const capturedIsNewer = !cs2cap || (ps.updated && ps.updated >= cs2cap.updated);
+  if (typeof captured === "number" && capturedIsNewer) return captured;
+  const cash = cs2cap?.prices[name];
+  if (typeof cash === "number") return cash * psFactor();
+  return typeof captured === "number" ? captured : null;
+}
+
 function sitePrices(name) {
   const t = prices[name];
-  const p = ps.prices[name];
   return {
     tradeit: typeof t === "number" ? t : null,
-    pirateswap: typeof p === "number" ? p : null,
+    pirateswap: pirateswapPrice(name),
   };
 }
 
@@ -520,6 +536,7 @@ function savePirateswap(next) {
     // Privat läge e.d. – priserna gäller då bara tills sidan laddas om.
   }
   showPirateswapStatus();
+  showCs2capStatus();
   refreshAll();
 }
 
@@ -541,6 +558,85 @@ function showPirateswapStatus() {
   el.textContent = `${n} Pirateswap-priser, hämtade ${when.toLocaleString("sv-SE")}`
     + (hours > 24 ? ` – över ${Math.floor(hours / 24)} dygn gamla, hämta nya.` : "");
   el.className = hours > 24 ? "warn" : "small";
+}
+
+function psFactor() {
+  return Number($("psfactor").value) || 1.36;
+}
+
+function store(key, value) {
+  try {
+    if (value == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch { /* privat läge – gäller bara tills sidan laddas om */ }
+}
+
+function showCs2capStatus() {
+  if (!cs2cap) return;
+  const n = Object.keys(cs2cap.prices).length;
+  $("csStatus").textContent = `${n} Pirateswap-priser från CS2Cap, uppdaterade `
+    + `${new Date(cs2cap.updated).toLocaleString("sv-SE")} (kontantpris × faktor = bytesvärde).`;
+  const m = measureFactor(ps.prices, cs2cap.prices);
+  $("csMeasured").textContent = m
+    ? `Uppmätt mot dina fångade bytespriser: × ${m.factor.toFixed(2)} (${m.count} skins)`
+    : "Fånga några skins med bokmärket så kan faktorn mätas upp.";
+  $("csUseMeasured").hidden = !m;
+  $("csUseMeasured").onclick = () => {
+    $("psfactor").value = m.factor.toFixed(2);
+    store(CS_FACTOR_KEY, $("psfactor").value);
+    refreshAll();
+  };
+}
+
+async function unlockCs2cap(blob, password) {
+  try {
+    const data = await decryptBlob(blob, password);
+    cs2cap = { updated: data.updated, prices: data.prices || {} };
+    store(CS_PASS_KEY, password);
+    $("csPassRow").hidden = true;
+    $("csLock").hidden = false;
+    showCs2capStatus();
+    refreshAll();
+    return true;
+  } catch {
+    $("csStatus").textContent = "Fel lösenord – försök igen.";
+    return false;
+  }
+}
+
+// Krypterade Pirateswap-priser (ps-cs2cap.json). Finns inte filen syns inget.
+async function setupCs2cap() {
+  let blob;
+  try {
+    const res = await fetch("ps-cs2cap.json", { cache: "no-cache" });
+    if (!res.ok) return;
+    blob = await res.json();
+  } catch {
+    return;
+  }
+  $("csBox").hidden = false;
+  try {
+    const f = localStorage.getItem(CS_FACTOR_KEY);
+    if (f) $("psfactor").value = f;
+  } catch { /* ingen lagring */ }
+  $("psfactor").addEventListener("input", () => {
+    store(CS_FACTOR_KEY, $("psfactor").value);
+    refreshAll();
+  });
+  $("csStatus").textContent = "Krypterade Pirateswap-priser finns. Ange lösenordet för att använda dem.";
+  $("csUnlock").addEventListener("click", () => unlockCs2cap(blob, $("csPass").value));
+  $("csPass").addEventListener("keydown", (e) => { if (e.key === "Enter") unlockCs2cap(blob, $("csPass").value); });
+  $("csLock").addEventListener("click", () => {
+    store(CS_PASS_KEY, null);
+    cs2cap = null;
+    $("csPassRow").hidden = false;
+    $("csLock").hidden = true;
+    $("csStatus").textContent = "Lösenordet är glömt på den här enheten.";
+    refreshAll();
+  });
+  let saved = null;
+  try { saved = localStorage.getItem(CS_PASS_KEY); } catch { /* ingen lagring */ }
+  if (saved) await unlockCs2cap(blob, saved);
 }
 
 function setupPirateswap() {
@@ -741,6 +837,7 @@ async function init() {
   $("buy").addEventListener("change", refreshAll);
   $("sell").addEventListener("change", recalc);
   setupPirateswap();
+  setupCs2cap();
   $("copy1").addEventListener("click", () => {
     rows = rows.map(() => ({ ...rows[0] }));
     buildInputs();

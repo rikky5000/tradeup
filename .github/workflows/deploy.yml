@@ -40,6 +40,17 @@ jobs:
           args=(--out site/data.json)
           [ "$EVENT" = "push" ] && args+=(--reuse "$PUBLISHED")
           python scripts/fetch_data.py "${args[@]}"
+      - name: Pirateswap-priser från CS2Cap (krypterade)
+        # Gratisnivån räcker till en full hämtning ungefär var 3:e dag, så den
+        # publicerade filen återanvänds tills den är äldre än 70 timmar.
+        # Hoppas över om CS2C_API_KEY eller TU_PASSWORD saknas.
+        env:
+          CS2C_API_KEY: ${{ secrets.CS2C_API_KEY }}
+          TU_PASSWORD: ${{ secrets.TU_PASSWORD }}
+          PUBLISHED: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/ps-cs2cap.json
+        run: |
+          pip install --quiet cryptography
+          python scripts/fetch_cs2cap.py --skins site/data.json --out site/ps-cs2cap.json --reuse "$PUBLISHED"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
