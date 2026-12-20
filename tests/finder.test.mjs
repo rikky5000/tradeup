@@ -112,3 +112,24 @@ test("omvandlad float: faktisk float = min + omv × (max − min) per skin", () 
     assert.ok(Math.abs(res.avgNorm - r.avgNorm) < 1e-12);
   }
 });
+
+test("bästa per collection-kombination: ett förslag per collection/par, bästa ROI", async () => {
+  const { collectionCounts } = await import("../site/finder.js");
+  const all = findTradeUps({ ...base, limit: 1000 }).results;
+  const grouped = findTradeUps({ ...base, limit: 1000, groupBy: "collections" }).results;
+  const key = (r) => [...new Set(r.inputs.map((i) => i.skin.collection))].sort().join("+");
+  assert.equal(new Set(grouped.map(key)).size, grouped.length);
+  assert.ok(grouped.length < all.length);
+  for (const g of grouped) {
+    const top = Math.max(...all.filter((r) => key(r) === key(g)).map((r) => r.roi));
+    assert.ok(Math.abs(g.roi - top) < 1e-12);
+  }
+  // A+B och B+A räknas som samma kombination.
+  assert.ok(grouped.filter((r) => key(r) === "A+B").length <= 1);
+  const mixed = grouped.find((r) => key(r) === "A+B");
+  if (mixed) {
+    const counts = collectionCounts(mixed);
+    assert.equal(counts.reduce((a, [, n]) => a + n, 0), 10);
+    assert.ok(counts[0][1] >= counts[1][1]);
+  }
+});

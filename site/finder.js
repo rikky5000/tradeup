@@ -21,14 +21,16 @@ import { RARITIES, INPUT_COUNT, wearOf, normalizeFloat } from "./tradeup.js";
  * @param {number} [o.minChance=0]            minsta chans till vinst (0–1)
  * @param {string[]} [o.targetCollections]    begränsa target-skins till dessa
  * @param {number} [o.limit=25]
- * @param {boolean} [o.bestFillerOnly=false] visa varje target (skin + float) en gång,
- *   med den filler-kombination som ger högst ROI
+ * @param {"all"|"target"|"collections"} [o.groupBy="all"] hur liknande förslag slås ihop:
+ *   "target" = varje target (skin + float) en gång med bästa filler,
+ *   "collections" = ett förslag per collection eller par av collections
+ * @param {boolean} [o.bestFillerOnly=false] äldre namn för groupBy "target"
  * @returns {{results: Array, tested: number}}
  */
 export function findTradeUps({
   skins, rarity, stattrak = false, floats, buyPrice, sellValue,
   maxInputPrice = Infinity, maxCost = Infinity, minChance = 0, targetCollections = null, limit = 25,
-  bestFillerOnly = false, floatMode = "absolute",
+  bestFillerOnly = false, groupBy = bestFillerOnly ? "target" : "all", floatMode = "absolute",
 }) {
   if (rarity < 0 || rarity >= RARITIES.length - 1) return { results: [], tested: 0 };
 
@@ -122,16 +124,32 @@ export function findTradeUps({
   const unique = [];
   for (const r of results) {
     const skinsKey = [...new Set(r.inputs.map((i) => i.skin.name))].sort().join("+");
-    // inputs[0] är alltid target-skinnet; listan är redan sorterad på ROI, så
-    // första träffen per target är den med bäst filler.
+    // Listan är redan sorterad på ROI, så första träffen per nyckel är den bästa.
+    // inputs[0] är alltid target-skinnet.
     const target = r.inputs[0];
-    const key = bestFillerOnly
-      ? `${target.skin.name}@${target.float}`
-      : `${skinsKey}|${r.cost.toFixed(4)}|${r.ev.toFixed(4)}`;
+    let key;
+    if (groupBy === "target") key = `${target.skin.name}@${target.float}`;
+    else if (groupBy === "collections") key = collectionKey(r);
+    else key = `${skinsKey}|${r.cost.toFixed(4)}|${r.ev.toFixed(4)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     unique.push(r);
     if (unique.length >= limit) break;
   }
   return { results: unique, tested };
+}
+
+/**
+ * Antal inputs per collection, t.ex. [["The Gallery Collection", 4], ["The Dreams …", 6]],
+ * störst först. Används för rubriken "Gallery ×4 + Dreams & Nightmares ×6".
+ */
+export function collectionCounts(r) {
+  const m = new Map();
+  for (const i of r.inputs) m.set(i.skin.collection, (m.get(i.skin.collection) || 0) + i.count);
+  return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+// Samma collections oavsett vilken som är target eller filler, och oavsett fördelning.
+function collectionKey(r) {
+  return [...new Set(r.inputs.map((i) => i.skin.collection))].sort().join("+");
 }

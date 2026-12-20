@@ -9,7 +9,11 @@ import {
   buildSteamBookmarklet, sanitizeInventory, isSteamOrigin, summarizeInventory, STEAM_BOOKMARKLET_VERSION,
 } from "./inventory.js";
 import { decryptBlob, measureFactor } from "./crypto.js";
-import { findTradeUps } from "./finder.js";
+import { findTradeUps, collectionCounts } from "./finder.js";
+
+const WEAR_SHORT = {
+  "Factory New": "FN", "Minimal Wear": "MW", "Field-Tested": "FT", "Well-Worn": "WW", "Battle-Scarred": "BS",
+};
 
 const PS_KEY = "tu-pirateswap";
 const INV_KEY = "tu-inventory";
@@ -711,7 +715,7 @@ function runFinder() {
     maxCost: num("fMaxCost", Infinity),
     minChance: num("fMinChance", 0) / 100,
     targetCollections: col ? [col] : null,
-    bestFillerOnly: $("fBestFiller").checked,
+    groupBy: $("fGroup").value,
     limit: 25,
   });
   const ms = Math.round(performance.now() - started);
@@ -738,14 +742,24 @@ function renderFinder(results, tested, ms, st) {
     const tr = document.createElement("tr");
     const first = document.createElement("td");
     first.className = "saved-name";
+    const byCollection = $("fGroup").value === "collections";
+    if (byCollection) {
+      // Rubrik: "Gallery ×4 + Dreams & Nightmares ×6"; skinsen står under i liten text.
+      const h = document.createElement("div");
+      h.className = "finder-head";
+      h.textContent = collectionCounts(r).map(([c, n]) => `${shortCollection(c)} ×${n}`).join(" + ");
+      first.append(h);
+    }
     for (const i of r.inputs) {
       const d = document.createElement("div");
       d.style.color = RARITY_COLORS[i.skin.rarity];
-      d.textContent = `${i.count}× ${st ? "StatTrak™ " : ""}${i.skin.name} @ ${i.float}`
-        + ` (omv. ${i.adjusted.toFixed(2)})`;
+      if (byCollection) d.className = "small";
+      d.textContent = `${i.count}× ${st ? "StatTrak™ " : ""}${i.skin.name} · ${WEAR_SHORT[wearOf(i.float)]}`
+        + ` @ ${i.float} (omv. ${i.adjusted.toFixed(2)})`;
       const sub = document.createElement("span");
       sub.className = "small";
-      sub.textContent = ` · ${shortCollection(i.skin.collection)} · ${usd(i.price)}`;
+      sub.textContent = byCollection ? ` · ${usd(i.price)}`
+        : ` · ${shortCollection(i.skin.collection)} · ${usd(i.price)}`;
       d.append(sub);
       first.append(d);
     }

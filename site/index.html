@@ -41,6 +41,7 @@
     border: 1px solid var(--line); border-radius: 6px; padding: 6px; margin-top: 6px; }
   h3 { font-size: 14px; margin: 16px 0 8px; }
   .finder-form { margin-bottom: 10px; }
+  .finder-head { font-weight: 600; margin-bottom: 2px; }
   .finder-form select { max-width: 200px; }
   .cs-box { background: var(--panel2); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
   .cs-box[hidden] { display: none; }
@@ -182,8 +183,11 @@
       <label>Max pris/input $ <input id="fMaxIn" class="num" type="number" step="0.01" min="0" placeholder="–"></label>
       <label>Max total $ <input id="fMaxCost" class="num" type="number" step="0.5" min="0" placeholder="–"></label>
       <label>Min vinstchans % <input id="fMinChance" class="num" type="number" step="5" min="0" max="100" value="20"></label>
-      <label title="Visa varje target-skin en gång, med den filler som ger högst ROI">
-        <input type="checkbox" id="fBestFiller" checked> Bara bästa filler per target</label>
+      <label>Visa <select id="fGroup">
+          <option value="collections" selected>bästa per collection-kombination</option>
+          <option value="target">bästa filler per target-skin</option>
+          <option value="all">alla varianter</option>
+        </select></label>
       <button id="fRun">🔎 Sök</button>
     </div>
     <div id="finderBody"></div>
